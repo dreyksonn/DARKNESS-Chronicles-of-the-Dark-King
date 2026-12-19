@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DARKNESS RPG</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#151923;--gold:#e7b85b;--muted:#9aa3b2;--line:#2a3140}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#222638,#090b10 65%);color:#f4f0e8;font:15px system-ui,-apple-system,sans-serif}
+header{padding:20px 16px 12px;background:linear-gradient(135deg,#252a3b,#11151e);border-bottom:1px solid var(--line)}
+h1{font-size:23px;letter-spacing:2px;margin:0;color:var(--gold)}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+main{padding:14px;max-width:700px;margin:auto}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat,.panel,.case{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:19px;color:var(--gold)}.stat span{font-size:11px;color:var(--muted)}
+.tabs{display:flex;gap:7px;overflow:auto;margin:15px 0}.tab{white-space:nowrap;background:#1a202c;border:1px solid var(--line);color:#ddd;padding:9px 13px;border-radius:20px}
+.tab.active{background:#6d4d1b;border-color:var(--gold);color:#fff}
+.panel{margin-top:10px}.panel h2{font-size:17px;margin:0 0 10px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.case{padding:12px;min-width:0}.case h3{font-size:14px;margin:0 0 5px}.case p{color:var(--muted);font-size:12px;margin:0 0 10px}
+button{background:linear-gradient(180deg,#c9953d,#8d5e1d);border:0;color:#17120a;font-weight:800;padding:10px 12px;border-radius:10px;width:100%;cursor:pointer}
+button.secondary{background:#252d3b;color:#eee;border:1px solid #394355}button:disabled{opacity:.45}
+.item{padding:10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.item:last-child{border:0}
+small,.muted{color:var(--muted)}.rarity{font-size:11px;color:var(--gold)}.result{text-align:center;padding:20px 10px}.result .loot{font-size:20px;color:var(--gold);margin:10px}
+.bar{height:8px;background:#303746;border-radius:8px;overflow:hidden;margin-top:7px}.bar i{display:block;height:100%;background:#b64c4c}
+.hidden{display:none}.notice{color:#ffcf7b;font-size:12px;margin-top:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head>
+<body>
+<header><h1>DARKNESS</h1><div class="sub">THE FALLEN KINGDOM · RPG MINI APP</div></header>
+<main>
+<div class="stats">
+ <div class="stat"><b id="gold">—</b><span>ЗОЛОТО</span></div>
+ <div class="stat"><b id="level">—</b><span>РІВЕНЬ</span></div>
+ <div class="stat"><b id="attack">—</b><span>АТАКА</span></div>
+</div>
+<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><b id="playerName">Мандрівник</b><span id="hpText">HP —</span></div><div class="bar"><i id="hpBar" style="width:100%"></i></div><small id="xpText">Досвід</small></div>
+<nav class="tabs">
+ <button class="tab active" data-tab="cases">Кейси</button><button class="tab" data-tab="fight">Битви</button><button class="tab" data-tab="inventory">Інвентар</button><button class="tab" data-tab="hero">Герой</button>
+</nav>
+<section id="cases" class="screen"><div class="panel"><h2>Скарбниця</h2><div class="muted">У кожного кейса власний набір предметів. Чим дорожчий кейс, тим цінніший можливий лут.</div><div class="grid" id="caseGrid" style="margin-top:12px"></div><div id="caseResult"></div></div></section>
+<section id="fight" class="screen hidden"><div class="panel"><h2>Темні землі</h2><p class="muted">Вирушай у бій. За перемогу отримуєш золото та досвід.</p><button id="fightBtn">⚔️ Знайти супротивника</button><div id="fightResult" class="result"></div></div></section>
+<section id="inventory" class="screen hidden"><div class="panel"><h2>Твій інвентар</h2><div id="inventoryList"></div></div><div class="panel"><h2>Екіпіровка</h2><div id="equipped"></div></div></section>
+<section id="hero" class="screen hidden"><div class="panel"><h2>Герой</h2><p>Ім'я: <b id="heroName">BIG TRALLEW</b></p><p>Рівень: <b id="heroLevel">1</b></p><p>Атака: <b id="heroAttack">10</b></p><p>Здоров'я: <b id="heroHp">100</b></p><p class="muted">Прогрес зберігається на сервері за Telegram ID.</p></div></section>
+<div class="notice">Демо-версія: баланс та предмети можна буде розширювати, а сервер потрібно розмістити онлайн.</div>
+</main>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+let player=null, cases={};
+const initData=tg?.initData || "";
+async function api(path,body={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,initData})});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Помилка");return d}
+function update(p){player=p;document.getElementById("gold").textContent=p.gold;document.getElementById("level").textContent=p.level;document.getElementById("attack").textContent=p.attack;document.getElementById("playerName").textContent=p.name||"Мандрівник";document.getElementById("hpText").textContent=`HP ${p.hp}/100`;document.getElementById("hpBar").style.width=p.hp+"%";document.getElementById("xpText").textContent=`XP ${p.xp}/${p.level*100}`;document.getElementById("heroName").textContent=p.name;document.getElementById("heroLevel").textContent=p.level;document.getElementById("heroAttack").textContent=p.attack;document.getElementById("heroHp").textContent=p.hp;renderInventory()}
+async function load(){try{const [p,c]=await Promise.all([api("/api/state"),fetch("/api/cases").then(x=>x.json())]);cases=c;update(p);renderCases()}catch(e){document.querySelector("main").innerHTML=`<div class="panel"><h2>Не вдалося підключитися</h2><p>${e.message}</p><p class="muted">Відкрий Mini App через Telegram після налаштування бота. Для локального тесту увімкни DEV_MODE=1.</p></div>`}}
+function renderCases(){const g=document.getElementById("caseGrid");g.innerHTML="";for(const [id,c] of Object.entries(cases)){const el=document.createElement("div");el.className="case";el.innerHTML=`<h3>🎁 ${c.name}</h3><p>Унікальний набір здобичі</p><p><b>${c.price} 🪙</b></p><button data-case="${id}">Відкрити</button>`;el.querySelector("button").onclick=()=>openCase(id);g.appendChild(el)}}
+async function openCase(id){const out=document.getElementById("caseResult");out.innerHTML='<div class="result">Відкриваємо кейс…</div>';try{const d=await api("/api/open-case",{case:id});update(d.player);out.innerHTML=`<div class="result"><div>✨ Випав предмет!</div><div class="loot">${d.item.name}</div><div class="rarity">${d.item.rarity} · ${d.item.kind}</div><p>Сила: +${d.item.power}</p><small>Предмет додано в інвентар</small></div>`;tg?.HapticFeedback?.notificationOccurred("success")}catch(e){out.innerHTML=`<p class="notice">${e.message}</p>`}}
+function renderInventory(){const list=document.getElementById("inventoryList");const inv=JSON.parse(player.inventory||"[]");list.innerHTML=inv.length?"":"<p class='muted'>Поки що порожньо. Відкрий кейс!</p>";inv.forEach((it,i)=>{const row=document.createElement("div");row.className="item";row.innerHTML=`<div><b>${it.name}</b><br><small>${it.kind} · ${it.rarity} · сила +${it.power}</small></div>`;if(["Зброя","Броня"].includes(it.kind)){const b=document.createElement("button");b.className="secondary";b.style.width="auto";b.textContent="Екіпірувати";b.onclick=()=>equip(i);row.appendChild(b)}list.appendChild(row)});const eq=JSON.parse(player.equipped||"{}");document.getElementById("equipped").innerHTML=`<div class="item">⚔️ Зброя: <b>${eq["Зброя"]?.name||"Немає"}</b></div><div class="item">🛡️ Броня: <b>${eq["Броня"]?.name||"Немає"}</b></div>`}
+async function equip(index){try{const d=await api("/api/equip",{index});update(d.player)}catch(e){alert(e.message)}}
+document.getElementById("fightBtn").onclick=async()=>{const out=document.getElementById("fightResult");out.textContent="Шукаємо ворога…";try{const d=await api("/api/fight");update(d.player);out.textContent=d.result;tg?.HapticFeedback?.impactOccurred("medium")}catch(e){out.textContent=e.message}};
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))});
+load();
+</script></body></html>
